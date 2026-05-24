@@ -127,12 +127,13 @@ class RoleplayCog(commands.Cog):
         """Stop the current session, remove from DB, and show setup panel."""
         await inter.response.defer()
 
-        # Remove session from memory and database
-        self.bot.sessions.remove(session.channel_id)
-        try:
-            await self.bot.db.delete_session(session.channel_id)
-        except Exception:
-            logger.exception("Failed to delete session from MongoDB")
+        async with session.lock:
+            # Remove session from memory and database
+            self.bot.sessions.remove(session.channel_id)
+            try:
+                await self.bot.db.delete_session(session.channel_id)
+            except Exception:
+                logger.exception("Failed to delete session from MongoDB")
 
         channel = inter.channel
         if not isinstance(channel, disnake.TextChannel):
@@ -201,11 +202,11 @@ class RoleplayCog(commands.Cog):
                 ai_text = await self.bot.groq.generate(session.history.messages())
         except GroqError as exc:
             logger.warning("Groq error during generation: %s", exc)
-            await self._post_error(channel, str(exc))
+            await self._post_error(channel, str(exc), session)
             return
         except Exception as exc:  # noqa: BLE001
             logger.exception("Unexpected error during Groq generation")
-            await self._post_error(channel, f"Unexpected error: {exc}")
+            await self._post_error(channel, f"Unexpected error: {exc}", session)
             return
 
         session.history.add_assistant(ai_text)
@@ -235,13 +236,17 @@ class RoleplayCog(commands.Cog):
         except Exception:
             logger.exception("Failed to persist session history to MongoDB")
 
-    async def _post_error(self, channel: disnake.TextChannel, detail: str) -> None:
+    async def _post_error(
+        self, channel: disnake.TextChannel, detail: str, session: RPSession | None = None
+    ) -> None:
         text = "## The scene stalled.\n" f"{detail}\n\n" "Hit **Reroll** to try again."
-        await channel.send(
+        msg = await channel.send(
             components=build_rp_message_components(
                 body_text=text, footer_text=self.bot.settings.footer_text
             ),
         )
+        if session is not None:
+            session.last_ai_message_id = msg.id
 
 
 def _extract_body_text(message: disnake.Message) -> str | None:
