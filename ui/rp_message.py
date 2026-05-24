@@ -1,4 +1,4 @@
-"""Components V2 layout for every AI roleplay reply: Reroll + Continue."""
+"""Components V2 layout for every AI roleplay reply: Reroll + Continue + Stop."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from ui.footer import footer_line
 
 REROLL_BUTTON_ID = "rp:msg:reroll"
 CONTINUE_BUTTON_ID = "rp:msg:continue"
+STOP_BUTTON_ID = "rp:msg:stop"
 
 
 def build_rp_message_components(
@@ -31,6 +32,12 @@ def build_rp_message_components(
                 label="Continue",
                 style=disnake.ButtonStyle.primary,
                 custom_id=CONTINUE_BUTTON_ID,
+                disabled=disabled,
+            ),
+            disnake.ui.Button(
+                label="Stop",
+                style=disnake.ButtonStyle.danger,
+                custom_id=STOP_BUTTON_ID,
                 disabled=disabled,
             ),
         ),
