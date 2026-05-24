@@ -96,12 +96,14 @@ class SetupRPCog(commands.Cog):
             await inter.followup.send(
                 "I'm missing **Manage Channels** permission, so I can't create a "
                 "private room. Ask a server admin to grant it.",
+                ephemeral=True,
             )
             return
         except disnake.HTTPException as exc:
             logger.exception("Failed to create private RP channel")
             await inter.followup.send(
                 f"Discord refused to create the channel: `{exc}`.",
+                ephemeral=True,
             )
             return
 
@@ -115,6 +117,7 @@ class SetupRPCog(commands.Cog):
 
         await inter.followup.send(
             f"Your private roleplay channel is ready: {channel.mention}.",
+            ephemeral=True,
         )
 
     async def _create_private_channel(
