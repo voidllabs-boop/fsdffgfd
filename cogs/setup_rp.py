@@ -293,7 +293,8 @@ class SetupRPCog(commands.Cog):
                 f"Setup complete — you are the **{state.role.capitalize()}**, "
                 f"the AI plays **{character.name}**. "
                 f"Memory window: {maxlen} messages "
-                f"({'booster' if is_booster else 'standard'})."
+                f"({'booster' if is_booster else 'standard'}).\n"
+                f"Use the **Stop** button to end the session and pick a new character."
             ),
             ephemeral=True,
         )
@@ -324,13 +325,36 @@ class SetupRPCog(commands.Cog):
         )
         session.last_ai_message_id = msg.id
 
+        # Persist session to MongoDB
+        await self._persist_new_session(session, prompts.system)
+
         await channel.send(
             content=(
                 "-# Type freely — every message you send is treated as your character's "
-                "speech or actions. Use **Reroll** to regenerate the latest reply, or "
-                "**Continue** to keep the scene moving."
+                "speech or actions. Use **Reroll** to regenerate the latest reply, "
+                "**Continue** to keep the scene moving, or **Stop** to end and pick a new character."
             ),
         )
+
+    async def _persist_new_session(self, session: RPSession, system_prompt: str) -> None:
+        """Save a newly created session to MongoDB."""
+        try:
+            raw_messages = session.history.messages()
+            user_assistant_msgs = [m for m in raw_messages if m["role"] != "system"]
+            await self.bot.db.save_session(
+                channel_id=session.channel_id,
+                user_id=session.user_id,
+                guild_id=session.guild_id,
+                role=session.role,
+                character_key=session.character.key,
+                user_display_name=session.user_display_name,
+                history_maxlen=session.history.maxlen,
+                system_prompt=system_prompt,
+                messages=user_assistant_msgs,
+                last_ai_message_id=session.last_ai_message_id,
+            )
+        except Exception:
+            logger.exception("Failed to persist new session to MongoDB")
 
 
 def setup(bot: "RoleplayBot") -> None:

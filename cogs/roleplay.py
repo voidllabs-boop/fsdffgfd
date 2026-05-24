@@ -1,4 +1,4 @@
-"""Roleplay engine cog: handles in-channel chat, Reroll, and Continue."""
+"""Roleplay engine cog: handles in-channel chat, Reroll, Continue, and Stop."""
 
 from __future__ import annotations
 
@@ -14,8 +14,10 @@ from core.sessions import RPSession
 from ui.rp_message import (
     CONTINUE_BUTTON_ID,
     REROLL_BUTTON_ID,
+    STOP_BUTTON_ID,
     build_rp_message_components,
 )
+from ui.setup_view import SetupState, build_setup_components
 
 if TYPE_CHECKING:
     from bot import RoleplayBot
@@ -58,12 +60,12 @@ class RoleplayCog(commands.Cog):
             await self._disable_previous_buttons(session, channel)
             await self._generate_and_post(session, channel)
 
-    # ---- Reroll / Continue -------------------------------------------------
+    # ---- Reroll / Continue / Stop ------------------------------------------
 
     @commands.Cog.listener()
     async def on_message_interaction(self, inter: disnake.MessageInteraction) -> None:
         cid = inter.component.custom_id
-        if cid not in (REROLL_BUTTON_ID, CONTINUE_BUTTON_ID):
+        if cid not in (REROLL_BUTTON_ID, CONTINUE_BUTTON_ID, STOP_BUTTON_ID):
             return
 
         session = self.bot.sessions.get(inter.channel_id)
@@ -80,8 +82,10 @@ class RoleplayCog(commands.Cog):
 
         if cid == REROLL_BUTTON_ID:
             await self._handle_reroll(inter, session)
-        else:
+        elif cid == CONTINUE_BUTTON_ID:
             await self._handle_continue(inter, session)
+        elif cid == STOP_BUTTON_ID:
+            await self._handle_stop(inter, session)
 
     async def _handle_reroll(
         self, inter: disnake.MessageInteraction, session: RPSession
@@ -117,12 +121,51 @@ class RoleplayCog(commands.Cog):
             )
             await self._generate_and_post(session, channel)
 
+    async def _handle_stop(
+        self, inter: disnake.MessageInteraction, session: RPSession
+    ) -> None:
+        """Stop the current session, remove from DB, and show setup panel."""
+        await inter.response.defer()
+
+        # Remove session from memory and database
+        self.bot.sessions.remove(session.channel_id)
+        try:
+            await self.bot.db.delete_session(session.channel_id)
+        except Exception:
+            logger.exception("Failed to delete session from MongoDB")
+
+        channel = inter.channel
+        if not isinstance(channel, disnake.TextChannel):
+            return
+
+        # Post a farewell message
+        await channel.send(
+            content=(
+                f"Session with **{session.character.name}** ended. "
+                "Choose a new character below to start a fresh session."
+            ),
+        )
+
+        # Re-show the setup panel for character selection
+        state = SetupState(owner_id=session.user_id, channel_id=session.channel_id)
+        # Store state in the setup cog
+        setup_cog = self.bot.get_cog("SetupRPCog")
+        if setup_cog is not None:
+            setup_cog._setups[channel.id] = state  # type: ignore[attr-defined]
+
+        msg = await channel.send(
+            components=build_setup_components(
+                state, footer_text=self.bot.settings.footer_text
+            ),
+        )
+        state.message_id = msg.id
+
     # ---- Helpers ----------------------------------------------------------
 
     async def _disable_previous_buttons(
         self, session: RPSession, channel: disnake.TextChannel
     ) -> None:
-        """Disable Reroll/Continue on the previous AI message so only the newest
+        """Disable Reroll/Continue/Stop on the previous AI message so only the newest
         reply carries the action affordances."""
         if session.last_ai_message_id is None:
             return
@@ -135,12 +178,7 @@ class RoleplayCog(commands.Cog):
         await self._strip_buttons_on_message(prev)
 
     async def _strip_buttons_on_message(self, message: disnake.Message) -> None:
-        """Re-render a sent V2 message with the buttons disabled.
-
-        We recover the body text from the message's component tree and rebuild
-        the layout with ``disabled=True``. If the body cannot be recovered we
-        skip silently rather than wiping the message.
-        """
+        """Re-render a sent V2 message with the buttons disabled."""
         body = _extract_body_text(message)
         if body is None:
             return
@@ -179,6 +217,24 @@ class RoleplayCog(commands.Cog):
         )
         session.last_ai_message_id = msg.id
 
+        # Persist updated history to MongoDB
+        await self._persist_session(session)
+
+    async def _persist_session(self, session: RPSession) -> None:
+        """Save the current session history to MongoDB."""
+        try:
+            # Get only user/assistant messages (skip system prompt)
+            raw_messages = session.history.messages()
+            # Filter out the system message for storage
+            user_assistant_msgs = [m for m in raw_messages if m["role"] != "system"]
+            await self.bot.db.update_history(
+                channel_id=session.channel_id,
+                messages=user_assistant_msgs,
+                last_ai_message_id=session.last_ai_message_id,
+            )
+        except Exception:
+            logger.exception("Failed to persist session history to MongoDB")
+
     async def _post_error(self, channel: disnake.TextChannel, detail: str) -> None:
         text = "## The scene stalled.\n" f"{detail}\n\n" "Hit **Reroll** to try again."
         await channel.send(
@@ -189,11 +245,7 @@ class RoleplayCog(commands.Cog):
 
 
 def _extract_body_text(message: disnake.Message) -> str | None:
-    """Best-effort: walk a V2 message's component tree to recover its body text.
-
-    Returns the first text-display content that is not the small-print footer
-    line (which starts with ``-# `` markdown).
-    """
+    """Best-effort: walk a V2 message's component tree to recover its body text."""
     components = getattr(message, "components", None) or []
     for component in components:
         text = _find_first_body_text(component)
