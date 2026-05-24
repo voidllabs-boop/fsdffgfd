@@ -40,14 +40,15 @@ def _parse_optional_int(raw: Optional[str]) -> Optional[int]:
 class Settings:
     discord_token: str
     groq_api_key: str
+    mongo_uri: str
     groq_model: str = "llama-3.3-70b-versatile"
     dev_guild_ids: list[int] = field(default_factory=list)
     rp_category_id: Optional[int] = None
     groq_timeout_seconds: float = 60.0
 
     # Memory limits (rolling FIFO window of conversation turns)
-    standard_memory_limit: int = 50
-    booster_memory_limit: int = 200
+    standard_memory_limit: int = 30
+    booster_memory_limit: int = 100
 
     # Footer required by spec
     footer_text: str = "Made by United Servers of Sovereign Republics"
@@ -56,10 +57,13 @@ class Settings:
 def load_settings() -> Settings:
     token = os.environ.get("DISCORD_TOKEN", "").strip()
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    mongo_uri = os.environ.get("MONGO_URI", "").strip()
     if not token:
         raise RuntimeError("DISCORD_TOKEN is not set. Copy .env.example to .env and fill it in.")
     if not groq_key:
         raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and fill it in.")
+    if not mongo_uri:
+        raise RuntimeError("MONGO_URI is not set. Copy .env.example to .env and fill it in.")
 
     timeout_raw = os.environ.get("GROQ_TIMEOUT_SECONDS", "60").strip() or "60"
     try:
@@ -70,6 +74,7 @@ def load_settings() -> Settings:
     return Settings(
         discord_token=token,
         groq_api_key=groq_key,
+        mongo_uri=mongo_uri,
         groq_model=os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
         or "llama-3.3-70b-versatile",
         dev_guild_ids=_parse_int_list(os.environ.get("DEV_GUILD_IDS", "")),
