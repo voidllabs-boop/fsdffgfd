@@ -10,7 +10,7 @@ Made by United Servers of Sovereign Republics.
 - Each room is **locked to the requesting user and the bot** via channel overwrites.
 - Inside the room, a Components V2 setup panel lets the user pick:
   - **Role** — `Trainer` or `Fan` (drastically rewires the system prompt and opening beat).
-  - **Character** — one of 28 Umamusume Pretty Derby characters. The selector paginates 25-at-a-time using **◀ Page / Page ▶** buttons so it stays within Discord's 25-option select cap.
+  - **Character** — one of 125 Umamusume Pretty Derby characters. The selector paginates 25-at-a-time using **◀ Page / Page ▶** buttons so it stays within Discord's 25-option select cap.
 - AI is generated via the official **`groq`** Python SDK. The user's **server display name (nick)** is injected into the system prompt so the AI addresses them in-character.
 - **Session persistence** — sessions are stored in **MongoDB** and survive bot restarts. No more lost progress when the bot reboots.
 - **Memory window** is a rolling FIFO:
