@@ -39,11 +39,11 @@ def _parse_optional_int(raw: Optional[str]) -> Optional[int]:
 @dataclass(frozen=True)
 class Settings:
     discord_token: str
-    groq_api_key: str
-    groq_model: str = "llama-3.3-70b-versatile"
+    openrouter_api_key: str
+    openrouter_model: str = "openrouter/auto"
     dev_guild_ids: list[int] = field(default_factory=list)
     rp_category_id: Optional[int] = None
-    groq_timeout_seconds: float = 60.0
+    openrouter_timeout_seconds: float = 60.0
 
     # Memory limits (rolling FIFO window of conversation turns)
     standard_memory_limit: int = 50
@@ -55,13 +55,13 @@ class Settings:
 
 def load_settings() -> Settings:
     token = os.environ.get("DISCORD_TOKEN", "").strip()
-    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not token:
         raise RuntimeError("DISCORD_TOKEN is not set. Copy .env.example to .env and fill it in.")
-    if not groq_key:
-        raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and fill it in.")
+    if not openrouter_key:
+        raise RuntimeError("OPENROUTER_API_KEY is not set. Copy .env.example to .env and fill it in.")
 
-    timeout_raw = os.environ.get("GROQ_TIMEOUT_SECONDS", "60").strip() or "60"
+    timeout_raw = os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "60").strip() or "60"
     try:
         timeout = float(timeout_raw)
     except ValueError:
@@ -69,10 +69,10 @@ def load_settings() -> Settings:
 
     return Settings(
         discord_token=token,
-        groq_api_key=groq_key,
-        groq_model=os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
-        or "llama-3.3-70b-versatile",
+        openrouter_api_key=openrouter_key,
+        openrouter_model=os.environ.get("OPENROUTER_MODEL", "openrouter/auto").strip()
+        or "openrouter/auto",
         dev_guild_ids=_parse_int_list(os.environ.get("DEV_GUILD_IDS", "")),
         rp_category_id=_parse_optional_int(os.environ.get("RP_CATEGORY_ID")),
-        groq_timeout_seconds=timeout,
+        openrouter_timeout_seconds=timeout,
     )
