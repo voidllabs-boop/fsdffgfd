@@ -41,7 +41,7 @@ class Settings:
     discord_token: str
     openrouter_api_key: str
     mongo_uri: str
-    openrouter_model: str = "openrouter/auto"
+    openrouter_model: str = "google/gemma-3-27b-it:free"
     dev_guild_ids: list[int] = field(default_factory=list)
     rp_category_id: Optional[int] = None
     openrouter_timeout_seconds: float = 60.0
@@ -75,8 +75,8 @@ def load_settings() -> Settings:
         discord_token=token,
         openrouter_api_key=openrouter_key,
         mongo_uri=mongo_uri,
-        openrouter_model=os.environ.get("OPENROUTER_MODEL", "openrouter/auto").strip()
-        or "openrouter/auto",
+        openrouter_model=os.environ.get("OPENROUTER_MODEL", "google/gemma-3-27b-it:free").strip()
+        or "google/gemma-3-27b-it:free",
         dev_guild_ids=_parse_int_list(os.environ.get("DEV_GUILD_IDS", "")),
         rp_category_id=_parse_optional_int(os.environ.get("RP_CATEGORY_ID")),
         openrouter_timeout_seconds=timeout,

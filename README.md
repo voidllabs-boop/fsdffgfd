@@ -63,7 +63,7 @@ Made by United Servers of Sovereign Republics.
    - `DISCORD_TOKEN` — from your Discord application's bot page.
    - `OPENROUTER_API_KEY` — from <https://openrouter.ai/keys>.
    - `MONGO_URI` — MongoDB connection string (e.g. `mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/?appName=Cluster0`).
-   - (Optional) `OPENROUTER_MODEL` — defaults to `openrouter/auto`.
+   - (Optional) `OPENROUTER_MODEL` — defaults to `google/gemma-3-27b-it:free`.
    - (Optional) `DEV_GUILD_IDS` — comma-separated guild IDs to scope slash commands while developing.
    - (Optional) `RP_CATEGORY_ID` — category to create private rooms under.
 
