@@ -30,6 +30,10 @@ class GroqClient:
             api_key=api_key,
             base_url=OPENROUTER_BASE_URL,
             timeout=timeout_seconds,
+            default_headers={
+                "HTTP-Referer": "https://github.com/voidllabs-boop/fsdffgfd",
+                "X-Title": "AI Roleplay Discord Bot",
+            },
         )
         self._model = model
         self._timeout = timeout_seconds
@@ -65,6 +69,7 @@ class GroqClient:
                     temperature=temperature,
                     top_p=top_p,
                     max_tokens=max_tokens,
+                    extra_body={"transforms": ["middle-out"]},
                 ),
                 timeout=self._timeout + 5.0,
             )
@@ -85,9 +90,15 @@ class GroqClient:
             choice = response.choices[0]
             content = choice.message.content or ""
         except (AttributeError, IndexError) as exc:
+            logger.warning("Unexpected payload from OpenRouter: %s", response)
             raise GroqError("OpenRouter returned an unexpected payload.") from exc
 
         content = content.strip()
         if not content:
+            logger.warning(
+                "Empty response from OpenRouter (model=%s, finish_reason=%s)",
+                self._model,
+                getattr(choice, "finish_reason", "unknown"),
+            )
             raise GroqError("OpenRouter returned an empty response.")
         return content
