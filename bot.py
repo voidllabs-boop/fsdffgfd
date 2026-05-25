@@ -3,7 +3,7 @@
 Run with: ``python bot.py``
 
 Requires environment variables:
-    DISCORD_TOKEN, GROQ_API_KEY  (see .env.example).
+    DISCORD_TOKEN, OPENROUTER_API_KEY  (see .env.example).
 """
 
 from __future__ import annotations
@@ -37,16 +37,16 @@ class RoleplayBot(commands.InteractionBot):
         self.settings = settings
         self.sessions = SessionStore()
         self.groq = GroqClient(
-            api_key=settings.groq_api_key,
-            model=settings.groq_model,
-            timeout_seconds=settings.groq_timeout_seconds,
+            api_key=settings.openrouter_api_key,
+            model=settings.openrouter_model,
+            timeout_seconds=settings.openrouter_timeout_seconds,
         )
 
     async def on_ready(self) -> None:
         if self.user is None:
             return
         logger.info("Logged in as %s (id=%s).", self.user, self.user.id)
-        logger.info("Using Groq model: %s", self.settings.groq_model)
+        logger.info("Using OpenRouter model: %s", self.settings.openrouter_model)
 
     async def close(self) -> None:
         try:
