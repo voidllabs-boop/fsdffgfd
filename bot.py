@@ -3,7 +3,7 @@
 Run with: ``python bot.py``
 
 Requires environment variables:
-    DISCORD_TOKEN, OPENROUTER_API_KEY  (see .env.example).
+    DISCORD_TOKEN, OPENROUTER_API_KEY, MONGO_URI  (see .env.example).
 """
 
 from __future__ import annotations
@@ -15,8 +15,9 @@ import disnake
 from disnake.ext import commands
 
 from config import Settings, load_settings
+from core.database import Database
 from core.groq_client import GroqClient
-from core.sessions import SessionStore
+from core.sessions import RPSession, SessionStore
 
 
 logger = logging.getLogger("ai_roleplay")
@@ -36,6 +37,7 @@ class RoleplayBot(commands.InteractionBot):
 
         self.settings = settings
         self.sessions = SessionStore()
+        self.db = Database(settings.mongo_uri)
         self.groq = GroqClient(
             api_key=settings.openrouter_api_key,
             model=settings.openrouter_model,
@@ -48,7 +50,56 @@ class RoleplayBot(commands.InteractionBot):
         logger.info("Logged in as %s (id=%s).", self.user, self.user.id)
         logger.info("Using OpenRouter model: %s", self.settings.openrouter_model)
 
+        # Restore persisted sessions from MongoDB
+        await self._restore_sessions()
+
+    async def _restore_sessions(self) -> None:
+        """Load all sessions from MongoDB and rebuild in-memory state."""
+        try:
+            docs = await self.db.load_all_sessions()
+        except Exception:
+            logger.exception("Failed to load sessions from MongoDB")
+            return
+
+        restored = 0
+        for doc in docs:
+            character = Database.reconstruct_character(doc)
+            if character is None:
+                logger.warning(
+                    "Skipping session for channel %s: unknown character key %r",
+                    doc.get("channel_id"),
+                    doc.get("character_key"),
+                )
+                continue
+
+            history = Database.reconstruct_history(doc)
+            if history is None:
+                logger.warning(
+                    "Skipping session for channel %s: could not rebuild history",
+                    doc.get("channel_id"),
+                )
+                continue
+
+            session = RPSession(
+                channel_id=doc["channel_id"],
+                user_id=doc["user_id"],
+                guild_id=doc["guild_id"],
+                role=doc["role"],
+                character=character,
+                history=history,
+                user_display_name=doc.get("user_display_name", "Trainer"),
+                last_ai_message_id=doc.get("last_ai_message_id"),
+            )
+            self.sessions.add(session)
+            restored += 1
+
+        logger.info("Restored %d session(s) from MongoDB.", restored)
+
     async def close(self) -> None:
+        try:
+            await self.db.close()
+        except Exception:
+            logger.exception("Failed to close MongoDB connection")
         try:
             await self.groq.aclose()
         finally:

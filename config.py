@@ -40,14 +40,15 @@ def _parse_optional_int(raw: Optional[str]) -> Optional[int]:
 class Settings:
     discord_token: str
     openrouter_api_key: str
-    openrouter_model: str = "openrouter/auto"
+    mongo_uri: str
+    openrouter_model: str = "google/gemma-3-27b-it:free"
     dev_guild_ids: list[int] = field(default_factory=list)
     rp_category_id: Optional[int] = None
     openrouter_timeout_seconds: float = 60.0
 
     # Memory limits (rolling FIFO window of conversation turns)
-    standard_memory_limit: int = 50
-    booster_memory_limit: int = 200
+    standard_memory_limit: int = 30
+    booster_memory_limit: int = 100
 
     # Footer required by spec
     footer_text: str = "Made by United Servers of Sovereign Republics"
@@ -56,10 +57,13 @@ class Settings:
 def load_settings() -> Settings:
     token = os.environ.get("DISCORD_TOKEN", "").strip()
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    mongo_uri = os.environ.get("MONGO_URI", "").strip()
     if not token:
         raise RuntimeError("DISCORD_TOKEN is not set. Copy .env.example to .env and fill it in.")
     if not openrouter_key:
         raise RuntimeError("OPENROUTER_API_KEY is not set. Copy .env.example to .env and fill it in.")
+    if not mongo_uri:
+        raise RuntimeError("MONGO_URI is not set. Copy .env.example to .env and fill it in.")
 
     timeout_raw = os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "60").strip() or "60"
     try:
@@ -70,8 +74,9 @@ def load_settings() -> Settings:
     return Settings(
         discord_token=token,
         openrouter_api_key=openrouter_key,
-        openrouter_model=os.environ.get("OPENROUTER_MODEL", "openrouter/auto").strip()
-        or "openrouter/auto",
+        mongo_uri=mongo_uri,
+        openrouter_model=os.environ.get("OPENROUTER_MODEL", "google/gemma-3-27b-it:free").strip()
+        or "google/gemma-3-27b-it:free",
         dev_guild_ids=_parse_int_list(os.environ.get("DEV_GUILD_IDS", "")),
         rp_category_id=_parse_optional_int(os.environ.get("RP_CATEGORY_ID")),
         openrouter_timeout_seconds=timeout,
